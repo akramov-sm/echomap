@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EchoMap
 
-## Getting Started
+AI-центр голоса клиента для команд поддержки и CX. Вставьте отзывы или загрузите CSV и получите темы, тональность, черновики ответов и чат по своим данным.
 
-First, run the development server:
+## Возможности
+
+- Анализ до 300 отзывов: темы, тональность, главный вывод, цитаты.
+- Bento-дашборд с фильтрацией по темам и тональности.
+- Ответы клиентам на их языке в трёх тонах, потоковая генерация.
+- Чат с отзывами со ссылками на номера.
+- История в браузере, экспорт в CSV и Markdown.
+- Светлая и тёмная темы, адаптивность от 360px.
+
+## Стек
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Gemini `gemini-3.1-flash-lite`, zod, Vitest, Playwright.
+
+## Запуск
 
 ```bash
+npm install
+cp .env.example .env.local   # впишите GEMINI_API_KEY
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ключ создаётся на <https://aistudio.google.com/apikey>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Проверки
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run e2e
+```
 
-## Learn More
+E2E по умолчанию подменяют ответы AI. Проверка с настоящим Gemini: задайте переменную `E2E_LIVE=1`. Проверка развёрнутого сайта: `E2E_BASE_URL=https://...`.
 
-To learn more about Next.js, take a look at the following resources:
+## Приватность и ограничения
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Анализы хранятся только в localStorage вашего браузера.
+- Тексты отзывов отправляются в Gemini API. Не загружайте персональные данные без необходимости; на бесплатном тарифе Google может использовать запросы для улучшения своих продуктов.
+- Авторизации нет: любой, кто открыл сайт, расходует квоту ключа. Лимит запросов хранится в памяти инстанса и защищает лишь частично.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Документация
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[PRD](PRD.md) · [SPEC](SPEC.md) · [TASKS](TASKS.md)

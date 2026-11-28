@@ -1,7 +1,11 @@
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { HttpError } from "./http";
+import { withRetry } from "./retry";
 
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
+const JSON_RETRY = { attempts: 3, timeoutMs: 30_000, delayMs: 1000 };
+/** Для потока тайм-аут действует только до первого фрагмента. */
+const STREAM_RETRY = { attempts: 3, timeoutMs: 15_000, delayMs: 700 };
 
 export type Prompt = {
   system: string;
@@ -32,6 +36,9 @@ export function toHttpError(error: unknown): HttpError {
     if (error.status === 401 || error.status === 403) {
       return new HttpError(503, "Gemini отклонил ключ API. Проверьте GEMINI_API_KEY.");
     }
+    if (error.status === 503) {
+      return new HttpError(502, "Модель Gemini сейчас перегружена. Повторите через минуту.");
+    }
   }
   return new HttpError(502, "Не удалось получить ответ от AI. Попробуйте ещё раз.");
 }
@@ -55,21 +62,26 @@ export async function generateJson(
 ): Promise<unknown> {
   const ai = client();
   try {
-    const base = request(prompt, signal);
-    const response = await ai.models.generateContent({
-      ...base,
-      config: {
-        ...base.config,
-        responseMimeType: "application/json",
-        responseJsonSchema: schema,
+    return await withRetry(
+      async (attemptSignal) => {
+        const base = request(prompt, attemptSignal);
+        const response = await ai.models.generateContent({
+          ...base,
+          config: {
+            ...base.config,
+            responseMimeType: "application/json",
+            responseJsonSchema: schema,
+          },
+        });
+        return JSON.parse(response.text ?? "") as unknown;
       },
-    });
-    return JSON.parse(response.text ?? "");
+      signal,
+      JSON_RETRY,
+    );
   } catch (error) {
     throw toHttpError(error);
   }
 }
-
 /**
  * Возвращает потоковый текстовый ответ. Первый фрагмент читается заранее,
  * чтобы ошибки ключа и лимитов вернулись с корректным HTTP-статусом.
@@ -79,9 +91,15 @@ export async function streamText(prompt: Prompt, signal: AbortSignal): Promise<R
   let iterator: AsyncIterator<{ text?: string }>;
   let first: IteratorResult<{ text?: string }>;
   try {
-    const stream = await ai.models.generateContentStream(request(prompt, signal));
-    iterator = stream[Symbol.asyncIterator]();
-    first = await iterator.next();
+    ({ iterator, first } = await withRetry(
+      async (attemptSignal) => {
+        const stream = await ai.models.generateContentStream(request(prompt, attemptSignal));
+        const opened = stream[Symbol.asyncIterator]();
+        return { iterator: opened, first: await opened.next() };
+      },
+      signal,
+      STREAM_RETRY,
+    ));
   } catch (error) {
     throw toHttpError(error);
   }

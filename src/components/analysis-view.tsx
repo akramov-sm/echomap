@@ -31,7 +31,7 @@ function download(name: string, content: string, type: string) {
 }
 
 function fileName(analysis: Analysis, extension: string): string {
-  const base = analysis.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "echomap";
+  const base = analysis.title.replace(/[\\/:*?"<>|\s]+/g, " ").trim() || "echomap";
   return `${base}.${extension}`;
 }
 

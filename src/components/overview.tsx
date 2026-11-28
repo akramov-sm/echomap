@@ -94,7 +94,7 @@ export function Overview({ analysis, onOpenReviews }: Props) {
                 >
                   <span className="min-w-0">
                     <span className="block font-medium">{theme.name}</span>
-                    <span className="block truncate text-xs text-muted" title={theme.description}>
+                    <span className="line-clamp-2 text-xs text-muted" title={theme.description}>
                       {theme.description}
                     </span>
                   </span>

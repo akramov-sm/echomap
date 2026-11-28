@@ -3,6 +3,7 @@ import { z } from "zod";
 import { analyzeReviews, type GenerateJson } from "@/server/analyze";
 import { apiRoute } from "@/server/http";
 import { createRateLimiter } from "@/server/rate-limit";
+import { withRetry } from "@/server/retry";
 import { chatRequest } from "@/server/schemas";
 
 const overview = {
@@ -90,5 +91,46 @@ describe("chatRequest", () => {
     const bad = { reviews, messages: [{ role: "assistant", content: "Ответ" }] };
     expect(chatRequest.safeParse(ok).success).toBe(true);
     expect(chatRequest.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe("withRetry", () => {
+  const options = { attempts: 3, timeoutMs: 20, delayMs: 1 };
+  const signal = new AbortController().signal;
+
+  it("повторяет временный сбой и зависший запрос", async () => {
+    let calls = 0;
+    const result = await withRetry(
+      (attempt) => {
+        calls += 1;
+        if (calls === 1) return Promise.reject(Object.assign(new Error("busy"), { status: 503 }));
+        if (calls === 2) {
+          return new Promise<string>((_, reject) =>
+            attempt.addEventListener("abort", () => reject(new Error("aborted"))),
+          );
+        }
+        return Promise.resolve("ok");
+      },
+      signal,
+      options,
+    );
+    expect(result).toBe("ok");
+    expect(calls).toBe(3);
+  });
+
+  it("не повторяет ошибки запроса и сдаётся после лимита", async () => {
+    for (const [status, expected] of [
+      [400, 1],
+      [429, 1],
+      [503, 3],
+    ]) {
+      let calls = 0;
+      const failing = () => {
+        calls += 1;
+        return Promise.reject(Object.assign(new Error("x"), { status }));
+      };
+      await expect(withRetry(failing, signal, options)).rejects.toThrow("x");
+      expect(calls).toBe(expected);
+    }
   });
 });
