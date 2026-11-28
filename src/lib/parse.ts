@@ -60,6 +60,15 @@ function longestColumn(rows: string[][]): number {
   return totals.indexOf(Math.max(...totals));
 }
 
+/** UTF-8, а если файл не в нём — Windows-1251 (так часто сохраняет Excel). */
+export function decodeFile(buffer: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder("windows-1251").decode(buffer);
+  }
+}
+
 export function parseCsv(content: string): ParseResult {
   const { data } = Papa.parse<string[]>(content.replace(/^﻿/, ""), {
     skipEmptyLines: "greedy",
